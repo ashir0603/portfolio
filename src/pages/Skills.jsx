@@ -21,13 +21,14 @@ const TOOLS = [
   { name: 'Burp Suite', icon: '🕷️' },
   { name: 'Wireshark', icon: '🦈' },
   { name: 'SQLMap', icon: '🗄️' },
+  { name: 'Netcat', icon: '📮' },
   { name: 'Hydra', icon: '🐍' },
+  { name: 'Gobuster', icon: '🚪' },
+  { name: 'Nikto', icon: '🦉' },
+  { name: 'Wpscan', icon: '📝' },
   { name: 'Wazuh', icon: '🛡️' },
   { name: 'Splunk', icon: '📊' },
   { name: 'Kali Linux', icon: '🐉' },
-  { name: 'Hack The Box', icon: '📦' },
-  { name: 'TryHackMe', icon: '🎯' },
-  { name: 'Linux', icon: '🐧' },
 ]
 
 export default function Skills() {
