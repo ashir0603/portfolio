@@ -230,7 +230,9 @@
   inset: 0;
   padding: 6% 7%;
   font-family: var(--font-mono);
-  font-size: clamp(0.58rem, 1.35vw, 0.95rem);
+  /* size off the lid, not the viewport: the lid caps at 500px so vw-only
+     fonts outgrow the screen on wide windows and clip the last line */
+  font-size: max(7.5px, calc(var(--lid-w) * 0.0255));
   line-height: 2;
   color: var(--green);
   text-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
@@ -245,7 +247,7 @@
 
 .laptop__name {
   margin-top: 6%;
-  font-size: clamp(1.05rem, 3.2vw, 2.3rem);
+  font-size: max(13px, calc(var(--lid-w) * 0.06));
   font-weight: 700;
   color: #fff;
   text-shadow: 0 0 26px rgba(139, 124, 255, 0.85);
