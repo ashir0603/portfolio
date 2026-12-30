@@ -1,0 +1,500 @@
+/* ============================================================
+   LaptopIntro — scroll-driven 3D laptop
+   Phase 1: camera looks down at the closed laptop
+   Phase 2: lid opens while camera swings around to the front
+   Phase 3: screen boots  Phase 4: dive into the screen
+   ============================================================ */
+
+.laptop-intro {
+  --lid-t: 12px;   /* lid thickness  */
+  --base-t: 14px;  /* deck thickness */
+  --lid-w: min(54vw, 500px);
+  position: relative;
+  height: 420vh; /* scroll runway for the whole sequence */
+}
+
+.laptop-intro--reduced {
+  height: 100vh;
+}
+
+/* closing sequence at the end of the page — a touch shorter than the intro */
+.laptop-intro--outro {
+  height: 360vh;
+}
+
+.laptop-intro--outro.laptop-intro--reduced {
+  height: 100vh;
+}
+
+.laptop-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 32%, rgba(109, 94, 245, 0.15), transparent 70%),
+    var(--bg);
+}
+
+.laptop-zoom {
+  transform-origin: 50% 45%;
+  will-change: transform, opacity;
+}
+
+.laptop-scene {
+  perspective: 1600px;
+  perspective-origin: 50% 42%;
+}
+
+.laptop-camera {
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.laptop {
+  position: relative;
+  width: var(--lid-w);
+  aspect-ratio: 16 / 10;
+  transform-style: preserve-3d;
+}
+
+/* ============================================================
+   LID — outer shell / screen face / edge strips = solid slab
+   ============================================================ */
+.laptop__lid {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.laptop__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 22px 22px 10px 10px;
+}
+
+/* screen side (bezel) */
+.laptop__face--front {
+  transform: translateZ(calc(var(--lid-t) / 2));
+  background: linear-gradient(165deg, #16122a, #0c0a17 55%);
+  border: 1px solid rgba(139, 124, 255, 0.28);
+  padding: 2.4% 2.4% 3.4%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 30px 60px rgba(0, 0, 0, 0.45);
+}
+
+/* aluminum outer cover with logo */
+.laptop__face--back {
+  transform: rotateY(180deg) translateZ(calc(var(--lid-t) / 2));
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(196, 132, 252, 0.1), transparent 60%),
+    linear-gradient(165deg, #37304f 0%, #251e3c 42%, #1a1530 100%);
+  border: 1px solid rgba(196, 132, 252, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -18px 40px rgba(0, 0, 0, 0.4);
+}
+
+.laptop__logo {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(1rem, 2.4vw, 1.6rem);
+  color: rgba(216, 180, 254, 0.9);
+  text-shadow: 0 0 20px rgba(139, 124, 255, 0.85);
+  letter-spacing: 0.08em;
+}
+
+/* camera dot on the top bezel */
+.laptop__cam {
+  position: absolute;
+  top: 1.15%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #05040c;
+  box-shadow: inset 0 0 3px rgba(139, 124, 255, 0.7);
+}
+
+/* ============================================================
+   EDGE STRIPS — bridge the faces into a solid slab
+   ============================================================ */
+.laptop__edge {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+/* lid top edge (becomes the front lip when closed) — ends sit exactly on
+   the 22px corner tangents, where the arc segments take over */
+.laptop__edge--ltop {
+  left: 22px;
+  right: 22px;
+  top: calc(var(--lid-t) / -2);
+  height: var(--lid-t);
+  transform: rotateX(90deg);
+  background: linear-gradient(180deg, #5b4d85 0%, #322a52 55%, #1e1836 100%);
+}
+/* lid side edges — top ends meet the corner arcs at the 22px tangents,
+   bottom ends stop at the 10px tangent of the (hinge-side) bottom curve */
+.laptop__edge--lleft,
+.laptop__edge--lright {
+  top: 22px;
+  bottom: 10px;
+  width: var(--lid-t);
+  /* 270deg: 0% stop at local right -> z = -lid-t/2 (cover side), so the
+     cross-thickness shading matches ltop exactly and the seam is invisible */
+  background: linear-gradient(270deg, #5b4d85 0%, #322a52 55%, #1e1836 100%);
+  border-radius: 0 0 6px 6px;
+}
+.laptop__edge--lleft {
+  left: calc(var(--lid-t) / -2);
+  transform: rotateY(90deg);
+}
+.laptop__edge--lright {
+  right: calc(var(--lid-t) / -2);
+  transform: rotateY(90deg);
+}
+
+/* ============================================================
+   CORNER ARCS — quarter-cylinder segments that close the slab
+   around each rounded corner (tangent segments orbiting the
+   face's corner-arc center, extruded through the thickness)
+   ============================================================ */
+.laptop__arc {
+  transform-origin: 0 0;
+  height: var(--lid-t);
+  /* same cross-thickness shading as ltop: local top -> z = -lid-t/2 */
+  background: linear-gradient(180deg, #5b4d85 0%, #322a52 55%, #1e1836 100%);
+}
+.laptop__arc--lt {
+  left: 0;
+  top: 0;
+}
+.laptop__arc--rt {
+  left: 100%;
+  top: 0;
+}
+.laptop__base .laptop__arc {
+  height: var(--base-t);
+  /* local top -> z = -base-t (underside), local bottom -> z = 0 (deck) */
+  background: linear-gradient(180deg, #0d0a1c 0%, #1d1738 45%, #332b55 100%);
+}
+.laptop__arc--lf {
+  left: 0;
+  top: 100%;
+}
+.laptop__arc--rf {
+  left: 100%;
+  top: 100%;
+}
+
+/* ============================================================
+   SCREEN
+   ============================================================ */
+.laptop__screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px 14px 16px 16px;
+  overflow: hidden;
+  background: #05040c;
+  border: 1px solid rgba(139, 124, 255, 0.14);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8);
+}
+
+.laptop__glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(109, 94, 245, 0.32), transparent 72%),
+    linear-gradient(180deg, #0b0619, #060312);
+  pointer-events: none;
+}
+
+.laptop__boot {
+  position: absolute;
+  inset: 0;
+  padding: 6% 7%;
+  font-family: var(--font-mono);
+  font-size: clamp(0.58rem, 1.35vw, 0.95rem);
+  line-height: 2;
+  color: var(--green);
+  text-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+.laptop__boot-line {
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.laptop__name {
+  margin-top: 6%;
+  font-size: clamp(1.05rem, 3.2vw, 2.3rem);
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 26px rgba(139, 124, 255, 0.85);
+  transition: opacity 0.3s ease;
+}
+
+.laptop__name span {
+  display: block;
+  font-size: 0.45em;
+  font-weight: 400;
+  color: var(--purple-bright);
+  margin-top: 0.4em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.laptop__shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 28%, rgba(255, 255, 255, 0.06) 44%, transparent 58%);
+  pointer-events: none;
+}
+
+/* ============================================================
+   BASE — deck surface, hinge, keyboard, trackpad
+   deck plane sits at the hinge line and extends toward viewer
+   ============================================================ */
+.laptop__base {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px); /* deck surface rides just below the hinge axis */
+  width: 100%; /* flush with the lid: closed lid hides the deck completely */
+  height: 96%; /* stops short of the lid's front edge so nothing peeks out */
+  transform-origin: top center;
+  transform: rotateX(90deg);
+  transform-style: preserve-3d;
+}
+
+/* soft floor shadow, 14px under the deck */
+.laptop__floor {
+  position: absolute;
+  inset: -8% -22% -34% -22%;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0.75), transparent 66%);
+  filter: blur(12px);
+  transform: translateZ(calc(var(--base-t) * -1 - 4px));
+  pointer-events: none;
+}
+
+.laptop__deck {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #2c2549 0%, #221b3c 55%, #191331 100%);
+  border: 1px solid rgba(196, 132, 252, 0.22);
+  border-radius: 6px 6px 26px 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 44px rgba(0, 0, 0, 0.35);
+}
+
+/* hinge barrel along the back edge of the deck */
+.laptop__hinge {
+  position: absolute;
+  top: -7px;
+  left: 16%;
+  right: 16%;
+  height: 13px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #4a3f73 0%, #2a2249 55%, #161030 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* keyboard well — 6 rows of individual keycaps */
+.laptop__keys {
+  position: absolute;
+  inset: 11% 6% 31%;
+  display: flex;
+  flex-direction: column;
+  gap: 4%;
+  padding: 2.5% 2%;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.32));
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.7),
+    inset 0 -1px 0 rgba(196, 132, 252, 0.1);
+}
+
+.kb-row {
+  display: flex;
+  gap: 3%;
+  flex: 1;
+  min-height: 0;
+}
+
+.kb-key {
+  flex-basis: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: clamp(4.5px, 0.72vw, 9px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: rgba(234, 226, 255, 0.9);
+  text-transform: uppercase;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  background: linear-gradient(180deg, #3b3260 0%, #2a2349 45%, #211b3c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.45),
+    0 2px 2px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.kb-key--wide {
+  font-size: clamp(3.8px, 0.56vw, 7px);
+  letter-spacing: 0.06em;
+}
+
+.kb-key--space {
+  background: linear-gradient(180deg, #37305a 0%, #282146 50%, #201a39 100%);
+}
+
+.kb-row--fn .kb-key--fn {
+  flex-grow: 1;
+  font-size: clamp(3.2px, 0.48vw, 6px);
+  color: rgba(216, 180, 254, 0.8);
+}
+
+/* purple backlight bleeding between the keys */
+.laptop__keys::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(139, 124, 255, 0.16), transparent 75%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.laptop__trackpad {
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  bottom: 5%;
+  height: 21%;
+  border-radius: 9px;
+  border: 1px solid rgba(196, 132, 252, 0.26);
+  background: linear-gradient(180deg, rgba(196, 132, 252, 0.08), rgba(196, 132, 252, 0.03));
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.laptop__led {
+  position: absolute;
+  right: 5%;
+  top: 6%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+  transition: opacity 0.3s ease;
+}
+
+/* ---- base thickness: lips hanging below the deck plane ----
+   ends sit exactly on the deck's 26px front-corner tangents, where the
+   corner arcs take over */
+.laptop__edge--bfront {
+  left: 26px;
+  right: 26px;
+  bottom: calc(var(--base-t) * -1);
+  height: var(--base-t);
+  transform-origin: top center;
+  transform: rotateX(-90deg);
+  background: linear-gradient(180deg, #332b55 0%, #1d1738 60%, #0d0a1c 100%);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55);
+}
+.laptop__edge--bleft,
+.laptop__edge--bright {
+  top: 6px;
+  bottom: 26px;
+  width: var(--base-t);
+  border-radius: 6px 6px 0 0;
+}
+/* 0% stop always lands on the deck plane (z = 0): bleft's local right and
+   bright's local left both map to z = 0, so the two gradients are mirrored */
+.laptop__edge--bleft {
+  left: calc(var(--base-t) * -1);
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+  background: linear-gradient(270deg, #332b55 0%, #1d1738 60%, #0d0a1c 100%);
+}
+.laptop__edge--bright {
+  right: calc(var(--base-t) * -1);
+  transform-origin: left center;
+  transform: rotateY(90deg);
+  background: linear-gradient(90deg, #332b55 0%, #1d1738 60%, #0d0a1c 100%);
+}
+
+/* ============================================================
+   HUD
+   ============================================================ */
+.laptop-status {
+  position: absolute;
+  bottom: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.laptop-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.laptop-status__dot[data-on='true'] {
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+}
+
+.laptop-hint {
+  position: absolute;
+  bottom: 3.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--purple-bright);
+  letter-spacing: 0.2em;
+  animation: hintBob 1.8s ease-in-out infinite;
+}
+
+/* opacity is driven by the inline fade (hintIn) — keyframes only bob it */
+@keyframes hintBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 8px); }
+}
+
+@media (max-width: 640px) {
+  .laptop-intro { --lid-w: 84vw; height: 360vh; }
+}
